@@ -2,6 +2,8 @@
 
 **Level:** Beginner · **Stack:** React 19 + TypeScript + Vite + Tailwind
 
+> You are on the **solution** branch. Switch to `main` for the starter.
+
 Practise fetching data in `useEffect` and handling every state a real request can be in — including cancelling it.
 
 ## Open in StackBlitz

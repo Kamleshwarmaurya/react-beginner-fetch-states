@@ -1,25 +1,50 @@
 import { useEffect, useState } from 'react';
-// TODO: you will also need API_URL, Post and Status from './types'.
-import { USER_IDS } from './types';
-// Styled views you can render once your state is in place:
-// import { EmptyState, ErrorState, LoadingState, PostList } from './components/StatusViews';
+import { API_URL, USER_IDS, type Post, type Status } from './types';
+import { EmptyState, ErrorState, LoadingState, PostList } from './components/StatusViews';
 
 export default function PostsByUser() {
   const [userId, setUserId] = useState(1);
-  // TODO: you will also need state for the posts, the status and the error message, e.g.
-  //   const [posts, setPosts] = useState<Post[]>([]);
-  //   const [status, setStatus] = useState<Status>('loading');
-  //   const [error, setError] = useState<string | null>(null);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [status, setStatus] = useState<Status>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    // TODO:
-    // 1. Create an AbortController.
-    // 2. Set status to 'loading', then fetch `${API_URL}/posts?userId=${userId}` with { signal: controller.signal }.
-    // 3. If !res.ok, throw an Error (fetch does NOT reject on 404/500 by itself).
-    // 4. On success: store the posts and set status 'success'.
-    // 5. On error: ignore an AbortError; otherwise store the message and set status 'error'.
-    // 6. Return a cleanup function that calls controller.abort().
-  }, [userId]);
+    const controller = new AbortController();
+
+    async function loadPosts() {
+      setStatus('loading');
+      setError(null);
+      try {
+        const res = await fetch(`${API_URL}/posts?userId=${userId}`, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`Request failed with status ${res.status}`);
+        }
+        const data = (await res.json()) as Post[];
+        setPosts(data);
+        setStatus('success');
+      } catch (err) {
+        // Cancelled on purpose (user changed / component unmounted): not an error to show.
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : 'Something went wrong');
+        setStatus('error');
+      }
+    }
+
+    loadPosts();
+    return () => controller.abort();
+  }, [userId, reloadKey]);
+
+  function renderContent() {
+    switch (status) {
+      case 'loading':
+        return <LoadingState />;
+      case 'error':
+        return <ErrorState message={error ?? 'Something went wrong'} onRetry={() => setReloadKey((k) => k + 1)} />;
+      case 'success':
+        return posts.length === 0 ? <EmptyState /> : <PostList posts={posts} />;
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -41,11 +66,7 @@ export default function PostsByUser() {
         </select>
       </div>
 
-      {/* TODO: show <LoadingState />, <ErrorState message={…} />, <EmptyState /> or <PostList posts={…} />
-          depending on the status and on whether the posts array is empty. */}
-      <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-500">
-        Starter: posts for user {userId} will appear here once you add the fetch in <code>PostsByUser.tsx</code>.
-      </div>
+      {renderContent()}
     </div>
   );
 }
